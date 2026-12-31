@@ -32,7 +32,8 @@ export function ItemForm({ item, inGroup, groups, people, me, cats, onSave, onDe
   const shares = Object.fromEntries(members.map(p => {
     const v = val(p.id)
     return [p.id, mode === 'equal' ? 1 : mode === 'exact' ? (v.trim() ? toCents(v) ?? 0 : REST) : num(v)]
-  }).filter(([, v]) => v !== 0)) as Record<string, number>
+  })) as Record<string, number>
+  const invalid = mode !== 'equal' && members.find(p => { const v = val(p.id).trim(); return v && (mode === 'exact' ? toCents(v) === null : !/^\d+([.,]\d+)?$/.test(v)) })
   const total = Object.values(shares).reduce((a, v) => a + Math.max(0, v), 0)
   const hasRest = Object.values(shares).includes(REST)
   const paidSum = Object.values(paid).reduce((a, v) => a + (toCents(v) ?? 0), 0)
@@ -41,6 +42,8 @@ export function ItemForm({ item, inGroup, groups, people, me, cats, onSave, onDe
   if (!name.trim()) error = 'Dê um nome ao item'
   else if (!cents) error = 'Informe o valor'
   else if (multi && paidSum !== cents) error = paidSum < cents ? `Falta ${brl(cents - paidSum)} em quem pagou` : `Passou ${brl(paidSum - cents)} em quem pagou`
+  else if (invalid) error = `Confira o valor de ${invalid.name}`
+  else if (mode === 'parts' && members.length && !total) error = 'Alguém precisa ter uma parte maior que 0'
   else if (mode === 'percent' && members.length && Math.abs(total - 100) > 0.01) error = `As porcentagens somam ${total.toLocaleString('pt-BR')}%`
   else if (mode === 'exact' && total > cents) error = `Os valores passam ${brl(total - cents)} do total`
   else if (mode === 'exact' && members.length && !hasRest && total < cents) error = `Falta distribuir ${brl(cents - total)}`
@@ -79,7 +82,7 @@ export function ItemForm({ item, inGroup, groups, people, me, cats, onSave, onDe
 
     <fieldset><legend>Quem participa</legend>
       <Chips label="Como dividir" value={mode} onChange={setMode} options={[['equal', 'Igual'], ['parts', 'Partes'], ['exact', 'Valor'], ['percent', '%']]} />
-      <p className="hint">{{ equal: 'Todo mundo marcado paga o mesmo.', parts: 'Para unidades ou pesos: quem tomou 3 cervejas põe 3.', exact: 'Fixe o valor de quem quiser. Quem ficar em branco divide o resto.', percent: 'A soma precisa dar 100%.' }[mode]}
+      <p className="hint">{{ equal: 'Todo mundo marcado paga o mesmo.', parts: 'Para unidades ou pesos: quem tomou 3 cervejas põe 3. Com 0, a pessoa consome mas não paga.', exact: 'Fixe o valor de quem quiser. Quem ficar em branco divide o resto, e quem ficar com 0 consome mas não paga.', percent: 'A soma precisa dar 100%. Com 0, a pessoa consome mas não paga.' }[mode]}
         {' '}<button type="button" className="link" onClick={() => setOn(Object.fromEntries(people.map(p => [p.id, members.length < people.length])))}>{members.length < people.length ? 'Marcar todos' : 'Desmarcar todos'}</button></p>
       {people.map(p => <div className={`who${on[p.id] ? '' : ' dim'}`} key={p.id}>
         <label className="grow check"><input type="checkbox" checked={!!on[p.id]} onChange={e => setOn({ ...on, [p.id]: e.target.checked })} /><Avatar p={p} small off={!on[p.id]} />{p.name}</label>

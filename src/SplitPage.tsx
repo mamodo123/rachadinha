@@ -116,13 +116,14 @@ function Items({ split, r, people, me, patch, open }: Ctx & { me?: string; open:
   }
   const row = (i: Item, g?: Group) => {
     const out = g ? people.filter(p => p.id in g.members && !(p.id in i.shares)) : []
+    const free = people.filter(p => i.shares[p.id] === 0)
     const who = people.filter(p => p.id in i.shares), pay = people.filter(p => p.id in i.payers), inIt = !!me && me in i.shares
     return <li key={i.id} className={pend.has(i.id) ? 'pending' : ''}>
       <button className="item" onClick={() => open({ k: 'item', id: i.id })}>
         <span className="l1"><b>{i.name}</b><span>{brl(i.cents)}</span></span>
         <span className="l2"><span>{pay.length ? `${pay.map(p => p.name).join(' e ')} pagou` : 'Sem pagador'}{i.qty && ` · ${i.qty}`}{i.cat && ` · ${i.cat}`}{i.date && !(i.receiptId && !g) && ` · ${fmtDate(i.date)}`}</span>{inIt && r.shares[i.id] && <span>você {brl(r.shares[i.id][me!] ?? 0)}</span>}</span>
         {i.note && <span className="l2 note">{i.note}</span>}
-        <span className="avatars">{who.length ? who.map(p => <Avatar key={p.id} p={p} small />) : <em>Ninguém marcado</em>}{!!who.length && !!out.length && <em className="out">sem {out.map(p => p.name).join(', ')}</em>}</span>
+        <span className="avatars">{who.length ? who.map(p => <Avatar key={p.id} p={p} small />) : <em>Ninguém marcado</em>}{!!who.length && !!out.length && <em className="out">sem {out.map(p => p.name).join(', ')}</em>}{!!free.length && <em className="out">{free.map(p => p.name).join(', ')} não {free.length > 1 ? 'pagam' : 'paga'}</em>}</span>
       </button>
       <button className="join" aria-pressed={inIt} aria-label={`Eu participo de ${i.name}`} onClick={() => toggle(i)}>{inIt ? <Check /> : <Plus />}<span>Eu</span></button>
     </li>
@@ -245,7 +246,7 @@ function PersonSheet({ split, r, p, patch, onClose }: Omit<Ctx, 'people'> & { p:
     <p className="hint">Limite do total nesta divisão. O que passar é dividido entre quem participou dos mesmos itens.</p>
     <label className="field">Chave Pix<input value={pix} maxLength={140} placeholder="Opcional. Visível para quem tem o link" onChange={e => setPix(e.target.value)} /></label>
     <h3>Extrato</h3>
-    <ul className="plain">{Object.values(split.items).filter(i => r.shares[i.id]?.[p.id]).map(i => <li key={i.id}><span className="grow">{i.name}<small>de {brl(i.cents)}</small></span><b>{brl(r.shares[i.id][p.id])}</b></li>)}
+    <ul className="plain">{Object.values(split.items).filter(i => r.shares[i.id] && p.id in i.shares).map(i => <li key={i.id}><span className="grow">{i.name}<small>de {brl(i.cents)}</small></span><b>{brl(r.shares[i.id][p.id] ?? 0)}</b></li>)}
       {!!r.shares[EXTRA]?.[p.id] && <li><span className="grow">Excedente do limite de outra pessoa</span><b>{brl(r.shares[EXTRA][p.id])}</b></li>}
       {x.consumed > x.owes && <li><span className="grow">Coberto pelos outros<small>consumiu {brl(x.consumed)}</small></span><b>{brl(x.consumed - x.owes)}</b></li>}</ul>
     <dl className="sum"><div><dt>Parte na conta</dt><dd>{brl(x.owes)}</dd></div>{!!x.absorbed && <div><dt>Ficou sem cobertura</dt><dd>{brl(x.absorbed)}</dd></div>}<div><dt>Pagou de itens</dt><dd>{brl(x.paid)}</dd></div>{!!x.sent && <div><dt>Transferiu</dt><dd>{brl(x.sent)}</dd></div>}{!!x.received && <div><dt>Recebeu</dt><dd>{brl(x.received)}</dd></div>}

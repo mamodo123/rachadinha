@@ -6,6 +6,8 @@ export interface Person { id: string; name: string; color: number; at: number; c
  * parts: shares = nº de partes/unidades
  * percent: shares = porcentagem
  * exact: shares = centavos fixos, ou REST para dividir igualmente o que sobrar
+ *
+ * Em parts, percent e exact, 0 = consome mas não paga: continua participante, com parte zero.
  */
 export type Mode = 'equal' | 'parts' | 'percent' | 'exact'
 export const REST = -1

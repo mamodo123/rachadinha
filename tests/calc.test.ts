@@ -25,6 +25,14 @@ describe('divisão', () => {
 })
 
 describe('limite por pessoa', () => {
+  it('parte 0 participa sem pagar, nem recebe excedente do item', () => {
+    for (const mode of ['parts', 'exact', 'percent'] as const) {
+      const r = compute(split({ a: 1000, b: null, c: null }, [item('x', 10000, 'b', { a: 5000, b: 5000, c: 0 }, mode)]))
+      expect(r.pending).toEqual([])
+      expect([r.people.a.owes, r.people.b.owes, r.people.c.owes]).toEqual([1000, 9000, 0])
+    }
+    expect(itemShares(item('x', 9000, 'a', { a: 0, b: REST, c: REST }, 'exact'))).toEqual({ b: 4500, c: 4500 })
+  })
   it('excedente vai para quem dividiu o item', () => {
     const r = compute(split({ a: 5000, b: null, c: null, d: null }, [item('janta', 30000, 'b', all), item('taxi', 2000, 'd', { d: 1 })]))
     expect(r.people.a.owes).toBe(5000)
