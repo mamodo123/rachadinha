@@ -152,7 +152,7 @@ function Items({ split, r, people, me, patch, open }: Ctx & { me?: string; open:
         {i.note && <span className="l2 note">{i.note}</span>}
         <span className="avatars">{who.length ? who.map(p => <Avatar key={p.id} p={p} small />) : <em>Ninguém marcado</em>}{!!who.length && !!out.length && <em className="out">sem {out.map(p => p.name).join(', ')}</em>}{!!free.length && <em className="out">{free.map(p => p.name).join(', ')} não {free.length > 1 ? 'pagam' : 'paga'}</em>}</span>
       </button>
-      <button className={`lock-btn ${!split.locks[i.id] ? 'open' : shut ? 'shut' : 'mine'}`} aria-pressed={!!split.locks[i.id]} title={!split.locks[i.id] ? 'Destravado' : shut ? `Travado por ${locker(i.id)}` : 'Travado por você'} aria-label={split.locks[i.id] ? `${i.name} travado por ${locker(i.id)}` : `Travar ${i.name}`} onClick={() => toggleLock(i)}>{split.locks[i.id] ? <Lock /> : <LockOpen />}</button>
+      <button className={`lock-btn ${!split.locks[i.id] ? 'lk-open' : shut ? 'lk-shut' : 'lk-mine'}`} aria-pressed={!!split.locks[i.id]} title={!split.locks[i.id] ? 'Destravado' : shut ? `Travado por ${locker(i.id)}` : 'Travado por você'} aria-label={split.locks[i.id] ? `${i.name} travado por ${locker(i.id)}` : `Travar ${i.name}`} onClick={() => toggleLock(i)}>{split.locks[i.id] ? <Lock /> : <LockOpen />}</button>
       <button className={`join${shut ? ' locked' : ''}`} aria-pressed={inIt} aria-disabled={shut} aria-label={`Eu participo de ${i.name}`} onClick={() => toggle(i)}>{inIt ? <Check /> : <Plus />}<span>Eu</span></button>
     </li>
   }
