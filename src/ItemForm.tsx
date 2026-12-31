@@ -1,0 +1,99 @@
+import { useState } from 'react'
+import { itemShares } from './calc'
+import { REST, type Group, type Item, type Mode, type Person } from './types'
+import { brl, newId, plain, toCents, today } from './util'
+import { Avatar, CatPicker, Chips, Money, Sheet } from './ui'
+
+const num = (s: string) => { const n = Number(s.replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0 }
+
+export function ItemForm({ item, inGroup, groups, people, me, cats, onSave, onDelete, onClose }: {
+  item?: Item; inGroup?: string; groups: Group[]; people: Person[]; me?: string; cats: string[]
+  onSave: (i: Item) => void; onDelete?: () => void; onClose: () => void
+}) {
+  const [groupId, setGroupId] = useState(item?.groupId ?? inGroup ?? '')
+  const [name, setName] = useState(item?.name ?? '')
+  const [price, setPrice] = useState(item ? plain(item.cents) : '')
+  const [date, setDate] = useState(item?.date || today())
+  const [cat, setCat] = useState(item?.cat ?? '')
+  const [note, setNote] = useState(item?.note ?? '')
+  const [mode, setMode] = useState<Mode>(item?.mode ?? 'equal')
+  const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries(people.map(p => [p.id, item ? p.id in item.shares : inGroup ? p.id in (groups.find(g => g.id === inGroup)?.members ?? {}) : true])))
+  // o texto de cada pessoa é guardado por modo, para trocar de aba sem misturar unidades
+  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(item?.shares ?? {}).map(([k, v]) =>
+    [`${item!.mode}:${k}`, v === REST ? '' : item!.mode === 'exact' ? plain(v) : String(v).replace('.', ',')])))
+  const firstPayers = Object.keys(item?.payers ?? {})
+  const [multi, setMulti] = useState(firstPayers.length > 1)
+  const [payer, setPayer] = useState(firstPayers[0] ?? (item ? '' : me ?? people[0]?.id ?? ''))
+  const [paid, setPaid] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(item?.payers ?? {}).map(([k, v]) => [k, plain(v)])))
+
+  const cents = toCents(price) ?? 0
+  const val = (id: string) => vals[`${mode}:${id}`] ?? (mode === 'parts' ? '1' : '')
+  const members = people.filter(p => on[p.id])
+  const shares = Object.fromEntries(members.map(p => {
+    const v = val(p.id)
+    return [p.id, mode === 'equal' ? 1 : mode === 'exact' ? (v.trim() ? toCents(v) ?? 0 : REST) : num(v)]
+  }).filter(([, v]) => v !== 0)) as Record<string, number>
+  const total = Object.values(shares).reduce((a, v) => a + Math.max(0, v), 0)
+  const hasRest = Object.values(shares).includes(REST)
+  const paidSum = Object.values(paid).reduce((a, v) => a + (toCents(v) ?? 0), 0)
+
+  let error = ''
+  if (!name.trim()) error = 'Dê um nome ao item'
+  else if (!cents) error = 'Informe o valor'
+  else if (multi && paidSum !== cents) error = paidSum < cents ? `Falta ${brl(cents - paidSum)} em quem pagou` : `Passou ${brl(paidSum - cents)} em quem pagou`
+  else if (mode === 'percent' && members.length && Math.abs(total - 100) > 0.01) error = `As porcentagens somam ${total.toLocaleString('pt-BR')}%`
+  else if (mode === 'exact' && total > cents) error = `Os valores passam ${brl(total - cents)} do total`
+  else if (mode === 'exact' && members.length && !hasRest && total < cents) error = `Falta distribuir ${brl(cents - total)}`
+  const preview = itemShares({ cents, mode, shares, id: item?.id ?? '' } as Item)
+
+  const save = () => {
+    if (error) return
+    const payers = multi ? Object.fromEntries(Object.entries(paid).map(([k, v]) => [k, toCents(v) ?? 0]).filter(([, v]) => v)) : payer ? { [payer]: cents } : {}
+    onSave({ ...item, id: item?.id ?? newId(), at: item?.at ?? Date.now(), name: name.trim(), cents, date, groupId: groupId || undefined, cat: cat.trim() || undefined, note: note.trim() || undefined, mode, shares, payers } as Item)
+  }
+
+  return <Sheet title={item ? 'Editar item' : 'Novo item'} onClose={onClose} foot={<>
+    {onDelete && <button type="button" className="btn danger" onClick={() => confirm('Excluir este item?') && onDelete()}>Excluir</button>}
+    <span className="foot-msg" role="status">{name || price ? error : ''}</span>
+    <button type="button" className="btn primary" disabled={!!error} onClick={save}>Salvar</button></>}>
+    <div className="row2">
+      <label className="field grow">Item<input value={name} maxLength={120} autoFocus={!item} placeholder="Ex.: Pizza" onChange={e => setName(e.target.value)} /></label>
+      <div className="field price"><span>Valor</span><Money label="Valor" value={price} onChange={setPrice} /></div>
+    </div>
+
+    {!!groups.length && <label className="field">Grupo<select value={groupId} onChange={e => {
+      setGroupId(e.target.value)
+      const g = groups.find(x => x.id === e.target.value)
+      if (g) setOn(Object.fromEntries(people.map(p => [p.id, p.id in g.members])))
+    }}><option value="">Nenhum</option>{groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
+
+    <fieldset><legend>Quem pagou</legend>
+      {!multi ? <div className="chips">
+        {people.map(p => <button type="button" key={p.id} aria-pressed={payer === p.id} onClick={() => setPayer(p.id)}><Avatar p={p} small />{p.name}</button>)}
+        {people.length > 1 && <button type="button" onClick={() => { setMulti(true); setPaid(payer ? { [payer]: price } : {}) }}>Mais de uma pessoa</button>}
+      </div> : <>
+        {people.map(p => <div className="who" key={p.id}><Avatar p={p} small /><span className="grow">{p.name}</span>
+          <Money label={`Quanto ${p.name} pagou`} value={paid[p.id] ?? ''} onChange={t => setPaid({ ...paid, [p.id]: t })} /></div>)}
+        <button type="button" className="link" onClick={() => setMulti(false)}>Só uma pessoa pagou</button></>}
+    </fieldset>
+
+    <fieldset><legend>Quem participa</legend>
+      <Chips label="Como dividir" value={mode} onChange={setMode} options={[['equal', 'Igual'], ['parts', 'Partes'], ['exact', 'Valor'], ['percent', '%']]} />
+      <p className="hint">{{ equal: 'Todo mundo marcado paga o mesmo.', parts: 'Para unidades ou pesos: quem tomou 3 cervejas põe 3.', exact: 'Fixe o valor de quem quiser. Quem ficar em branco divide o resto.', percent: 'A soma precisa dar 100%.' }[mode]}
+        {' '}<button type="button" className="link" onClick={() => setOn(Object.fromEntries(people.map(p => [p.id, members.length < people.length])))}>{members.length < people.length ? 'Marcar todos' : 'Desmarcar todos'}</button></p>
+      {people.map(p => <div className={`who${on[p.id] ? '' : ' dim'}`} key={p.id}>
+        <label className="grow check"><input type="checkbox" checked={!!on[p.id]} onChange={e => setOn({ ...on, [p.id]: e.target.checked })} /><Avatar p={p} small off={!on[p.id]} />{p.name}</label>
+        {on[p.id] && mode === 'exact' && <Money label={`Valor de ${p.name}`} placeholder="resto" value={val(p.id)} onChange={t => setVals({ ...vals, [`exact:${p.id}`]: t })} />}
+        {on[p.id] && (mode === 'parts' || mode === 'percent') && <input className="mini" inputMode="decimal" aria-label={`${mode === 'parts' ? 'Partes' : 'Porcentagem'} de ${p.name}`} value={val(p.id)} onChange={e => setVals({ ...vals, [`${mode}:${p.id}`]: e.target.value })} />}
+        <output>{on[p.id] ? brl(preview[p.id] ?? 0) : ''}</output>
+      </div>)}
+      {!members.length && <p className="hint">Sem ninguém marcado, o item fica pendente: cada um pode se marcar depois na lista.</p>}
+    </fieldset>
+
+    <fieldset><legend>Tipo de gasto <small>opcional</small></legend><CatPicker value={cat} onChange={setCat} used={cats} /></fieldset>
+    <div className="row2">
+      <label className="field">Data<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
+      <label className="field grow">Observação <input value={note} maxLength={300} placeholder="Opcional" onChange={e => setNote(e.target.value)} /></label>
+    </div>
+  </Sheet>
+}
