@@ -83,7 +83,7 @@ export function SplitPage({ id }: { id: string }) {
     {tab === 'items' && <div className="actions"><button className="btn" onClick={() => people.length ? setModal({ k: 'import' }) : setTab('people')}><QrCode />Ler nota</button><button className="btn primary" onClick={() => people.length ? setModal({ k: 'item' }) : setTab('people')}><Plus />Novo item</button></div>}
 
     {modal?.k === 'item' && (!modal.id || editing) && <ItemForm key={modal.id ?? 'new'} item={editing} inGroup={modal.group} groups={Object.values(split.groups)} people={people} me={meP?.id} cats={cats} onClose={close}
-      lock={editing && split.locks[editing.id] ? split.people[split.locks[editing.id]]?.name ?? 'alguém que saiu' : undefined}
+      lock={editing && split.locks[editing.id] ? split.locks[editing.id] === meP?.id ? 'você' : split.people[split.locks[editing.id]]?.name ?? 'alguém que saiu' : undefined}
       mayLock={editing ? canLock(split, editing, meP?.id) : !!meP}
       onUnlock={editing && canUnlock(split, editing.id, meP?.id) ? () => patch({ [`locks.${editing.id}`]: DEL }) : undefined}
       onSave={(i, lock) => { patch({ [`items.${i.id}`]: JSON.parse(JSON.stringify(editing ? i : { ...i, by: meP?.id })), ...(lock && meP && { [`locks.${i.id}`]: meP.id }) }); close() }}
@@ -127,10 +127,12 @@ function Items({ split, r, people, me, patch, open }: Ctx & { me?: string; open:
   }
   const locker = (id: string) => split.people[split.locks[id]]?.name ?? 'alguém que saiu'
   const toggleLock = (i: Item) => {
-    const on = !!split.locks[i.id]
-    if (on && !canUnlock(split, i.id, me)) return toast(`Travado por ${locker(i.id)}`)
-    patch({ [`locks.${i.id}`]: on ? DEL : me })
-    toast(on ? `${i.name} destravado` : `${i.name} travado`)
+    // travado por mim abre o item, que diz quem travou e tem o Destravar
+    if (split.locks[i.id]) return canUnlock(split, i.id, me) ? open({ k: 'item', id: i.id }) : toast(`Travado por ${locker(i.id)}`)
+    if (!me) return open({ k: 'who' })
+    if (!canLock(split, i, me)) return toast(`Só ${(i.by && split.people[i.by] ? [i.by] : Object.keys(i.payers)).map(k => split.people[k]?.name).filter(Boolean).join(' ou ')} pode travar este item`)
+    patch({ [`locks.${i.id}`]: me })
+    toast(`${i.name} travado por você`)
   }
   const toggle = (i: Item) => {
     if (split.locks[i.id] && !canUnlock(split, i.id, me)) return toast(`Travado por ${locker(i.id)}`)
@@ -150,7 +152,7 @@ function Items({ split, r, people, me, patch, open }: Ctx & { me?: string; open:
         {i.note && <span className="l2 note">{i.note}</span>}
         <span className="avatars">{who.length ? who.map(p => <Avatar key={p.id} p={p} small />) : <em>Ninguém marcado</em>}{!!who.length && !!out.length && <em className="out">sem {out.map(p => p.name).join(', ')}</em>}{!!free.length && <em className="out">{free.map(p => p.name).join(', ')} não {free.length > 1 ? 'pagam' : 'paga'}</em>}</span>
       </button>
-      {(split.locks[i.id] || canLock(split, i, me)) && <button className={`lock-btn${split.locks[i.id] ? ' on' : ''}`} aria-pressed={!!split.locks[i.id]} title={split.locks[i.id] ? `Travado por ${locker(i.id)}` : 'Travar'} aria-label={split.locks[i.id] ? `${i.name} travado por ${locker(i.id)}` : `Travar ${i.name}`} onClick={() => toggleLock(i)}><Lock /></button>}
+      <button className={`lock-btn ${!split.locks[i.id] ? 'open' : shut ? 'shut' : 'mine'}`} aria-pressed={!!split.locks[i.id]} title={!split.locks[i.id] ? 'Destravado' : shut ? `Travado por ${locker(i.id)}` : 'Travado por você'} aria-label={split.locks[i.id] ? `${i.name} travado por ${locker(i.id)}` : `Travar ${i.name}`} onClick={() => toggleLock(i)}>{split.locks[i.id] ? <Lock /> : <LockOpen />}</button>
       <button className={`join${shut ? ' locked' : ''}`} aria-pressed={inIt} aria-disabled={shut} aria-label={`Eu participo de ${i.name}`} onClick={() => toggle(i)}>{inIt ? <Check /> : <Plus />}<span>Eu</span></button>
     </li>
   }

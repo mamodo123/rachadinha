@@ -126,7 +126,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8
 
 /* trava */
 .form { gap: 14px; } .notice.lock { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .check span > small { display: block; } .check > svg { color: var(--soft); }
-.lock-btn { flex: none; width: 38px; display: grid; place-items: center; color: var(--ink); } .lock-btn svg { opacity: .22; transition: opacity .15s; } .lock-btn:hover svg { opacity: .55; } .lock-btn.on svg { opacity: 1; fill: var(--paper); stroke: var(--ink); } .lock-btn + .join { margin-left: 0; }
-@media (prefers-color-scheme: dark) { .lock-btn svg { opacity: .35; } .lock-btn.on svg { fill: none; stroke: var(--paper); } }
+.lock-btn { flex: none; width: 38px; display: grid; place-items: center; color: var(--ink); } .lock-btn.open { color: var(--soft); } .lock-btn.mine svg { opacity: .35; } .lock-btn.shut svg { fill: var(--paper); } .lock-btn + .join { margin-left: 0; }
+@media (prefers-color-scheme: dark) { .lock-btn.mine svg { opacity: .45; } .lock-btn.shut svg { fill: none; stroke: var(--paper); } }
 .join.locked { cursor: not-allowed; opacity: .6; }
 fieldset:disabled :is(input, select, .money, .stepper) { background: var(--fill); }

@@ -69,7 +69,7 @@ export function ItemForm({ item, lock, mayLock, onUnlock, inGroup, groups, peopl
     {onDelete && <button type="button" className="btn danger" onClick={() => confirm('Excluir este item?') && onDelete()}>Excluir</button>}
     <span className="foot-msg" role="status">{name || price ? error : ''}</span>
     <button type="button" className="btn primary" disabled={!!error} onClick={save}>Salvar</button></>}>
-    {lock !== undefined && <div className="notice lock"><Lock /><span className="grow">{onUnlock ? 'Travado para os outros. Você pode mudar, e ele continua travado.' : <>Travado por <b>{lock}</b>. Só quem travou pode mudar.</>}</span>{onUnlock && <button type="button" className="btn small" onClick={onUnlock}><LockOpen />Destravar</button>}</div>}
+    {lock !== undefined && <div className="notice lock"><Lock /><span className="grow">Travado por <b>{lock}</b>. {onUnlock ? 'Você pode mudar, e ele continua travado para os outros.' : 'Só quem travou pode mudar.'}</span>{onUnlock && <button type="button" className="btn small" onClick={onUnlock}><LockOpen />Destravar</button>}</div>}
     <fieldset className="form" disabled={locked}>
     <label className="field">Item<input value={name} maxLength={120} autoFocus={!item} placeholder="Ex.: Pizza" onChange={e => setName(e.target.value)} /></label>
     <div className="row2">
