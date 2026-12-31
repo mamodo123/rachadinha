@@ -112,7 +112,7 @@ export function ImportNote({ people, me, cats, receipts, onImport, onClose }: {
       {!!parsed?.discount && <label className="check"><input type="checkbox" checked={useDisc} onChange={e => { const d = e.target.checked; setUseDisc(d); setRows(rows.map(r => (r.price === plain(d ? r.full : r.net) ? { ...r, price: plain(d ? r.net : r.full) } : r))) }} />Ratear desconto de {brl(parsed.discount)}</label>}</div>
     <ul className="import">{rows.map(r => <li key={r.id} className={r.on ? '' : 'dim'}>
       <input type="checkbox" aria-label={`Incluir ${r.name}`} checked={r.on} onChange={e => set(r.id, { on: e.target.checked })} />
-      <div className="grow"><input className="bare" aria-label="Nome do item" value={r.name} onChange={e => set(r.id, { name: e.target.value })} />
+      <div className="grow"><span className="fit" data-text={r.name}><textarea className="bare" rows={1} aria-label="Nome do item" value={r.name} onChange={e => set(r.id, { name: e.target.value.replace(/\n/g, ' ') })} /></span>
         <small>{r.qty}{r.qty && ' · '}<select aria-label={`Tipo de ${r.name}`} value={r.cat ?? ''} onChange={e => set(r.id, { cat: e.target.value || undefined })}><option value="">{cat || 'sem tipo'}</option>{[...new Set(['Mercado', 'Restaurante', 'Bebidas', 'Transporte', 'Hospedagem', 'Lazer', 'Casa', 'Outros', ...cats])].map(c => <option key={c}>{c}</option>)}</select></small></div>
       <Money label={`Valor de ${r.name}`} value={r.price} onChange={t => set(r.id, { price: t })} />
     </li>)}</ul>

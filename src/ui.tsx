@@ -6,9 +6,9 @@ import { toCents } from './util'
 /** Folha que sobe de baixo no celular e vira janela central no desktop. */
 export function Sheet({ title, onClose, children, foot }: { title: string; onClose?: () => void; children: ReactNode; foot?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close() }, [])
+  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); if (document.activeElement?.getAttribute('aria-label') === 'Fechar') d.focus(); return () => d.close() }, [])
   return (
-    <dialog ref={ref} className="sheet" aria-label={title} onCancel={e => { e.preventDefault(); onClose?.() }}>
+    <dialog ref={ref} tabIndex={-1} className="sheet" aria-label={title} onCancel={e => { e.preventDefault(); onClose?.() }}>
       <header><h2>{title}</h2>{onClose && <button type="button" className="icon" onClick={onClose} aria-label="Fechar"><X /></button>}</header>
       <div className="sheet-body">{children}</div>
       {foot && <footer>{foot}</footer>}
