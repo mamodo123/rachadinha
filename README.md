@@ -1,6 +1,6 @@
-# Racha
+# Rachadinha
 
-Divisão de contas em grupo: https://mamodo123.github.io/racha/
+Divisão de contas em grupo: https://mamodo123.github.io/rachadinha/
 
 Cada divisão tem um link. Quem abre escolhe quem é, marca o que consumiu e vê quanto deve.
 
@@ -27,6 +27,6 @@ npm run deploy       # testa, builda e publica no branch gh-pages
 
 ## Firebase
 
-`src/config.ts` guarda a config web. Com `null`, o app roda em modo local, só no navegador. As regras vão com `firebase deploy --only firestore:rules --project <id>`.
+`src/config.ts` guarda a config web. Com `null`, o app roda em modo local, só no navegador. As regras vão com `firebase deploy --only firestore:rules --project rachadinha-wcgg6`.
 
 O id aleatório da divisão é a chave de acesso: quem tem o link lê, edita e pode apagar; ninguém consegue listar divisões.

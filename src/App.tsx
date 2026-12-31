@@ -18,7 +18,7 @@ function Home() {
   const [mine, setMine] = useState(getMine)
   const [name, setName] = useState(''), [me, setMe] = useState(() => localStorage.getItem('racha:name') ?? ''), [others, setOthers] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { document.title = 'Racha' }, [])
+  useEffect(() => { document.title = 'Rachadinha' }, [])
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -36,7 +36,7 @@ function Home() {
   }
 
   return <main className="home">
-    <header><h1>Racha</h1><p>Divida qualquer conta, do jeito que foi. Cada um abre o link e marca o seu.</p></header>
+    <header><h1>Rachadinha</h1><p>Divida qualquer conta, do jeito que foi. Cada um abre o link e marca o seu.</p></header>
     <form className="card receipt" onSubmit={create}>
       <h2>Nova divisão</h2>
       <label className="field">Nome<input required maxLength={80} placeholder="Ex.: Churras de domingo" value={name} onChange={e => setName(e.target.value)} /></label>

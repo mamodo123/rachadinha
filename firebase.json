@@ -1,4 +1,4 @@
 {
-  "firestore": { "rules": "firestore.rules" },
+  "firestore": { "database": "(default)", "location": "southamerica-east1", "rules": "firestore.rules" },
   "emulators": { "firestore": { "port": 8787 }, "ui": { "enabled": false }, "singleProjectMode": true }
 }

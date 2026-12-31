@@ -23,7 +23,7 @@ export function SplitPage({ id }: { id: string }) {
   const [modal, setModal] = useState<Modal>()
   useEffect(() => store.watch(id, setSplit, e => setErr(e.message)), [id])
   const name = split?.name
-  useEffect(() => { if (name) { document.title = `${name} · Racha`; saveMine({ id, name }) } }, [id, name])
+  useEffect(() => { if (name) { document.title = `${name} · Rachadinha`; saveMine({ id, name }) } }, [id, name])
   const r = useMemo(() => split && compute(split), [split])
 
   if (split === null || err) return <main className="home"><h1>{err ? 'Não deu para abrir' : 'Divisão não encontrada'}</h1><p>{err ? 'Confira sua conexão e recarregue a página.' : 'O link pode estar incompleto, ou a divisão foi apagada.'}</p><a className="btn" href="#/"><ArrowLeft />Início</a></main>
