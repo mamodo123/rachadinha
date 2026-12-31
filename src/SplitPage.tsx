@@ -123,8 +123,15 @@ function Items({ split, r, people, me, patch, open }: Ctx & { me?: string; open:
     for (const i of all) if (i.groupId === g.id && (i.mode === 'equal' || i.mode === 'parts') && (me in i.shares) === (v === DEL)) p[`items.${i.id}.shares.${me}`] = v
     patch(p)
   }
+  const locker = (id: string) => split.people[split.locks[id]]?.name ?? 'alguém que saiu'
+  const toggleLock = (i: Item) => {
+    const on = !!split.locks[i.id]
+    if (on && !canUnlock(split, i.id, me)) return toast(`Travado por ${locker(i.id)}`)
+    patch({ [`locks.${i.id}`]: on ? DEL : me })
+    toast(on ? `${i.name} destravado` : `${i.name} travado`)
+  }
   const toggle = (i: Item) => {
-    if (split.locks[i.id]) return toast(`Travado por ${split.people[split.locks[i.id]]?.name ?? 'alguém que saiu'}`)
+    if (split.locks[i.id]) return toast(`Travado por ${locker(i.id)}`)
     if (!me) return open({ k: 'who' })
     if (i.mode !== 'equal' && i.mode !== 'parts') return open({ k: 'item', id: i.id })
     patch({ [`items.${i.id}.shares.${me}`]: me in i.shares ? DEL : 1 })
@@ -135,12 +142,13 @@ function Items({ split, r, people, me, patch, open }: Ctx & { me?: string; open:
     const who = people.filter(p => p.id in i.shares), pay = people.filter(p => p.id in i.payers), inIt = !!me && me in i.shares
     return <li key={i.id} className={pend.has(i.id) ? 'pending' : ''}>
       <button className="item" onClick={() => open({ k: 'item', id: i.id })}>
-        <span className="l1"><b>{i.name}{split.locks[i.id] && <Lock className="lock-mark" aria-label="travado" />}</b><span>{brl(i.cents)}</span></span>
+        <span className="l1"><b>{i.name}</b><span>{brl(i.cents)}</span></span>
         <span className="l2"><span>{pay.length ? `${pay.map(p => p.name).join(' e ')} pagou` : 'Sem pagador'}{i.qty && ` · ${i.unit ? `${i.qty.replace(/\s*\p{L}+$/u, '')} × ${brl(i.unit)}` : i.qty}`}{i.cat && ` · ${i.cat}`}{i.date && !(i.receiptId && !g) && ` · ${fmtDate(i.date)}`}</span>{inIt && r.shares[i.id] && <span>você {brl(r.shares[i.id][me!] ?? 0)}</span>}</span>
         {i.note && <span className="l2 note">{i.note}</span>}
         <span className="avatars">{who.length ? who.map(p => <Avatar key={p.id} p={p} small />) : <em>Ninguém marcado</em>}{!!who.length && !!out.length && <em className="out">sem {out.map(p => p.name).join(', ')}</em>}{!!free.length && <em className="out">{free.map(p => p.name).join(', ')} não {free.length > 1 ? 'pagam' : 'paga'}</em>}</span>
       </button>
-      <button className={`join${split.locks[i.id] ? ' locked' : ''}`} aria-pressed={inIt} aria-disabled={!!split.locks[i.id]} aria-label={`Eu participo de ${i.name}`} onClick={() => toggle(i)}>{split.locks[i.id] ? <Lock /> : inIt ? <Check /> : <Plus />}<span>Eu</span></button>
+      {(split.locks[i.id] || canLock(split, i, me)) && <button className={`lock-btn${split.locks[i.id] ? ' on' : ''}`} aria-pressed={!!split.locks[i.id]} title={split.locks[i.id] ? `Travado por ${locker(i.id)}` : 'Travar'} aria-label={split.locks[i.id] ? `${i.name} travado por ${locker(i.id)}` : `Travar ${i.name}`} onClick={() => toggleLock(i)}><Lock /></button>}
+      <button className={`join${split.locks[i.id] ? ' locked' : ''}`} aria-pressed={inIt} aria-disabled={!!split.locks[i.id]} aria-label={`Eu participo de ${i.name}`} onClick={() => toggle(i)}>{inIt ? <Check /> : <Plus />}<span>Eu</span></button>
     </li>
   }
   if (!all.length && !groups.length) return <div className="empty"><h2>Nenhum gasto ainda</h2><p>Leia o QR code de uma nota ou adicione o primeiro item.</p></div>
