@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Minus, Plus } from 'lucide-react'
+import { Lock, LockOpen, Minus, Plus } from 'lucide-react'
 import { itemShares } from './calc'
 import { REST, type Group, type Item, type Mode, type Person } from './types'
 import { brl, fmtQty, newId, parseQty, plain, toCents, today } from './util'
@@ -7,10 +7,12 @@ import { Avatar, CatPicker, Chips, Money, Sheet } from './ui'
 
 const num = (s: string) => { const n = Number(s.replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0 }
 
-export function ItemForm({ item, inGroup, groups, people, me, cats, onSave, onDelete, onClose }: {
-  item?: Item; inGroup?: string; groups: Group[]; people: Person[]; me?: string; cats: string[]
-  onSave: (i: Item) => void; onDelete?: () => void; onClose: () => void
+export function ItemForm({ item, lock, mayLock, onUnlock, inGroup, groups, people, me, cats, onSave, onDelete, onClose }: {
+  item?: Item; /** nome de quem travou */ lock?: string; mayLock: boolean; onUnlock?: () => void; inGroup?: string; groups: Group[]; people: Person[]; me?: string; cats: string[]
+  onSave: (i: Item, lock: boolean) => void; onDelete?: () => void; onClose: () => void
 }) {
+  const locked = lock !== undefined
+  const [willLock, setWillLock] = useState(false)
   const [groupId, setGroupId] = useState(item?.groupId ?? inGroup ?? '')
   const [name, setName] = useState(item?.name ?? '')
   const [price, setPrice] = useState(item ? plain(item.unit ?? item.cents) : '')
@@ -58,15 +60,17 @@ export function ItemForm({ item, inGroup, groups, people, me, cats, onSave, onDe
   const preview = itemShares({ cents, mode, shares, id: item?.id ?? '' } as Item)
 
   const save = () => {
-    if (error) return
+    if (error || locked) return
     const payers = multi ? Object.fromEntries(Object.entries(paid).map(([k, v]) => [k, toCents(v) ?? 0]).filter(([, v]) => v)) : payer ? { [payer]: cents } : {}
-    onSave({ ...item, id: item?.id ?? newId(), at: item?.at ?? Date.now(), name: name.trim(), cents, qty: n === 1 && !item?.qty ? undefined : `${fmtQty(n)} ${measure}`, unit: per === 'unit' && n !== 1 ? typed : undefined, date, groupId: groupId || undefined, cat: cat.trim() || undefined, note: note.trim() || undefined, mode, shares, payers } as Item)
+    onSave({ ...item, id: item?.id ?? newId(), at: item?.at ?? Date.now(), name: name.trim(), cents, qty: n === 1 && !item?.qty ? undefined : `${fmtQty(n)} ${measure}`, unit: per === 'unit' && n !== 1 ? typed : undefined, date, groupId: groupId || undefined, cat: cat.trim() || undefined, note: note.trim() || undefined, mode, shares, payers } as Item, willLock)
   }
 
-  return <Sheet title={item ? 'Editar item' : 'Novo item'} onClose={onClose} foot={<>
+  return <Sheet title={locked ? 'Item travado' : item ? 'Editar item' : 'Novo item'} onClose={onClose} foot={locked ? undefined : <>
     {onDelete && <button type="button" className="btn danger" onClick={() => confirm('Excluir este item?') && onDelete()}>Excluir</button>}
     <span className="foot-msg" role="status">{name || price ? error : ''}</span>
     <button type="button" className="btn primary" disabled={!!error} onClick={save}>Salvar</button></>}>
+    {locked && <div className="notice lock"><Lock /><span className="grow">Travado por <b>{lock}</b>. {onUnlock ? 'Destrave para mudar qualquer coisa.' : 'Só quem travou pode destravar.'}</span>{onUnlock && <button type="button" className="btn small" onClick={onUnlock}><LockOpen />Destravar</button>}</div>}
+    <fieldset className="form" disabled={locked}>
     <label className="field">Item<input value={name} maxLength={120} autoFocus={!item} placeholder="Ex.: Pizza" onChange={e => setName(e.target.value)} /></label>
     <div className="row2">
       <div className="field"><span>Quantidade</span><span className="stepper">
@@ -112,5 +116,7 @@ export function ItemForm({ item, inGroup, groups, people, me, cats, onSave, onDe
       <label className="field">Data<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
       <label className="field grow">Observação <input value={note} maxLength={300} placeholder="Opcional" onChange={e => setNote(e.target.value)} /></label>
     </div>
+    {mayLock && !locked && <label className="check"><input type="checkbox" checked={willLock} onChange={e => setWillLock(e.target.checked)} /><Lock /><span>Travar ao salvar<small>Ninguém muda valor, pagador nem participantes até você destravar.</small></span></label>}
+    </fieldset>
   </Sheet>
 }

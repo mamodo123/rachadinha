@@ -4,7 +4,7 @@ import { DEL, preview, type Patch } from '../src/store'
 import type { Split } from '../src/types'
 
 const base: Split = {
-  name: 'Churras', createdAt: 0, receipts: {}, groups: {}, payments: {},
+  name: 'Churras', createdAt: 0, locks: {}, receipts: {}, groups: {}, payments: {},
   people: { a: { id: 'a', name: 'Ana', color: 0, at: 0 }, b: { id: 'b', name: 'Bia', color: 1, at: 1 } },
   items: { x: { id: 'x', name: 'Pizza', cents: 6000, date: '2026-01-01', at: 0, mode: 'equal', shares: { a: 1, b: 1 }, payers: { a: 6000 } } },
 }
@@ -21,6 +21,7 @@ it('conta quem fez o quê', () => {
   expect(run({ 'people.b.cap': 5000 })).toEqual(['mudou o limite de Bia: sem limite → R$ 50,00'])
   expect(run({ 'people.c': { id: 'c', name: 'Caio', color: 2, at: 2 } }, 'c')).toEqual(['entrou na divisão'])
   expect(run({ 'payments.p': { id: 'p', from: 'b', to: 'a', cents: 3000, at: 0 } })).toEqual(['registrou que Bia pagou R$ 30,00 para Ana'])
+  expect(run({ 'locks.x': 'a' })).toEqual(['travou Pizza'])
   expect(run({ 'items.x.name': 'Pizza', 'people.a.cap': null })).toEqual([])
   expect(Object.keys(base.items.x.shares)).toEqual(['a', 'b'])
 })

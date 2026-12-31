@@ -76,6 +76,9 @@ export function describe(a: Split, b: Split, me?: string): string[] {
     if (x.groupId !== y.groupId) { const g = y.groupId && b.groups[y.groupId]; if (g) out.push(`pôs ${n} no grupo ${g.name}`); else if (x.groupId && b.groups[x.groupId]) out.push(`tirou ${n} do grupo ${b.groups[x.groupId].name}`) }
   }
 
+  for (const k in b.locks) if (!(k in a.locks)) out.push(`travou ${b.items[k].name}`)
+  for (const k in a.locks) if (!(k in b.locks) && b.items[k]) out.push(`destravou ${b.items[k].name}`)
+
   const pays = diff(a.payments, b.payments)
   for (const p of pays.added) out.push(`registrou que ${nm(p.from)} pagou ${brl(p.cents)} para ${nm(p.to)}`)
   for (const p of pays.removed) out.push(`desfez o pagamento de ${brl(p.cents)} de ${nm(p.from)} para ${nm(p.to)}`)

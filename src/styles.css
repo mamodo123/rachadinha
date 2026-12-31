@@ -123,3 +123,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8
 .log > li { display: flex; gap: 10px; padding: 10px 0; } .log > li + li { border-top: 1px solid var(--line); } .log p, .log li li { overflow-wrap: anywhere; } .log ul { margin-top: 4px; color: var(--soft); font-size: .875rem; display: grid; gap: 2px; } .log summary { color: var(--blue); font-weight: 600; padding: 4px 0; } .log time { color: var(--soft); font-size: .8125rem; }
 @media (max-width: 420px) { .tabs { margin: 0 -8px; } .tabs button { flex: 1 0 auto; padding: 0 5px; font-size: .9rem; } }
 @media (max-width: 340px) { .tabs button { font-size: .8125rem; padding: 0 3px; } }
+
+/* trava */
+.form { gap: 14px; } .notice.lock { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .check span > small { display: block; } .check > svg { color: var(--soft); }
+.lock-mark { width: .85em !important; height: .85em !important; margin-left: 5px; vertical-align: -1px; color: var(--soft); } .join.locked { cursor: not-allowed; opacity: .6; }
+fieldset:disabled :is(input, select, .money, .stepper) { background: var(--fill); }

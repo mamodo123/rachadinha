@@ -38,3 +38,16 @@ it('histórico só acrescenta e some com a divisão', async () => {
   await assertFails(setDoc(doc(r, 'log', 'e2'), { ...log, lines: ['x'.repeat(9001)] }))
   await assertSucceeds(deleteDoc(r)); await assertSucceeds(deleteDoc(e))
 })
+
+it('item travado não muda até destravar', async () => {
+  const db = env.unauthenticatedContext().firestore() as any, r = doc(db, 'splits', 'cbcdefghijkmnpqrstuv')
+  await assertSucceeds(setDoc(r, { ...base, items: { x: { name: 'x', shares: { a: 1 } }, y: { name: 'y' } } }))
+  await assertSucceeds(updateDoc(r, { 'items.x.shares.b': 1 })) // divisão antiga, sem locks
+  await assertSucceeds(updateDoc(r, { 'locks.x': 'a', 'items.z': { name: 'z' }, 'locks.z': 'a' }))
+  await assertFails(updateDoc(r, { 'items.x.shares.b': deleteField() }))
+  await assertFails(updateDoc(r, { 'items.x': deleteField() }))
+  await assertFails(updateDoc(r, { 'items.x.name': 'w', 'locks.x': deleteField() }))
+  await assertSucceeds(updateDoc(r, { 'items.y.name': 'outro', name: 'nova' }))
+  await assertSucceeds(updateDoc(r, { 'locks.x': deleteField() }))
+  await assertSucceeds(updateDoc(r, { 'items.x.name': 'w' }))
+})

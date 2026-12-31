@@ -5,7 +5,7 @@ import { REST, type Item, type Split } from '../src/types'
 const item = (id: string, cents: number, payer: string, shares: Record<string, number>, mode: Item['mode'] = 'equal'): Item =>
   ({ id, name: id, cents, date: '2026-01-01', at: 0, payers: { [payer]: cents }, shares, mode })
 const split = (caps: Record<string, number | null>, items: Item[], payments: Split['payments'] = {}): Split => ({
-  name: 't', createdAt: 0, receipts: {}, groups: {}, payments,
+  name: 't', createdAt: 0, locks: {}, receipts: {}, groups: {}, payments,
   people: Object.fromEntries(Object.entries(caps).map(([id, cap], i) => [id, { id, name: id, cap, color: i, at: i }])),
   items: Object.fromEntries(items.map(i => [i.id, i])),
 })

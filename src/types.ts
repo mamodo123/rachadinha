@@ -17,6 +17,7 @@ export interface Item {
   /** quantidade com unidade, ex.: "3 un" */ qty?: string
   /** centavos de cada um, só quando o valor foi digitado por unidade; cents é sempre o total */ unit?: number
   cat?: string; note?: string; receiptId?: string; groupId?: string
+  /** quem adicionou */ by?: string
   payers: Record<string, number>
   mode: Mode
   shares: Record<string, number>
@@ -32,4 +33,6 @@ export interface Split {
   receipts: Record<string, Receipt>
   groups: Record<string, Group>
   payments: Record<string, Payment>
+  /** item travado -> quem travou. Fica fora do item para o firestore.rules conseguir conferir. */
+  locks: Record<string, string>
 }

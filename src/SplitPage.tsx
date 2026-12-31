@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, ExternalLink, Layers, Pencil, Plus, QrCode, Search, Settings, Share2, Trash2, UserPlus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, ExternalLink, Layers, Lock, LockOpen, Pencil, Plus, QrCode, Search, Settings, Share2, Trash2, UserPlus } from 'lucide-react'
 import { renderSVG } from 'uqr'
 import { compute, EXTRA, type Result } from './calc'
 import { describe } from './history'
@@ -8,6 +8,7 @@ import { DEL, forgetMine, getMine, isLocal, preview, saveMine, store, type Patch
 import { ImportNote } from './ImportNote'
 import { GroupSheet } from './GroupSheet'
 import { ItemForm } from './ItemForm'
+import { canLock, canUnlock, skipLocked } from './lock'
 import { govUrl } from './nfce'
 import type { Group, Item, Payment, Person, Receipt, Split } from './types'
 import { brl, fmtDate, newId, plain, toCents } from './util'
@@ -34,7 +35,10 @@ export function SplitPage({ id }: { id: string }) {
   const people = Object.values(split.people).sort((a, b) => a.at - b.at)
   const cats = [...new Set(Object.values(split.items).map(i => i.cat).filter(Boolean) as string[])]
   const meP = me ? split.people[me] : undefined
-  const patch = (p: Patch, as = meP) => {
+  const patch = (raw: Patch, as = meP) => {
+    const { patch: p, skipped } = skipLocked(split, raw)
+    if (skipped) toast(skipped === 1 ? '1 item travado ficou como estava' : `${skipped} itens travados ficaram como estavam`)
+    if (!Object.keys(p).length) return
     const lines = describe(split, preview(split, p), as?.id)
     // nada mudou de fato (abriu e salvou igual): grava, mas não polui o histórico
     store.patch(id, p, lines.length ? { ...(as && { by: as.id, name: as.name }), lines } : undefined).catch(() => toast('Não consegui salvar. Confira a conexão e tente de novo.'))
@@ -77,15 +81,18 @@ export function SplitPage({ id }: { id: string }) {
     {tab === 'items' && <div className="actions"><button className="btn" onClick={() => people.length ? setModal({ k: 'import' }) : setTab('people')}><QrCode />Ler nota</button><button className="btn primary" onClick={() => people.length ? setModal({ k: 'item' }) : setTab('people')}><Plus />Novo item</button></div>}
 
     {modal?.k === 'item' && (!modal.id || editing) && <ItemForm key={modal.id ?? 'new'} item={editing} inGroup={modal.group} groups={Object.values(split.groups)} people={people} me={meP?.id} cats={cats} onClose={close}
-      onSave={i => { patch({ [`items.${i.id}`]: JSON.parse(JSON.stringify(i)) }); close() }}
+      lock={editing && split.locks[editing.id] ? split.people[split.locks[editing.id]]?.name ?? 'alguém que saiu' : undefined}
+      mayLock={editing ? canLock(split, editing, meP?.id) : !!meP}
+      onUnlock={editing && canUnlock(split, editing.id, meP?.id) ? () => patch({ [`locks.${editing.id}`]: DEL }) : undefined}
+      onSave={(i, lock) => { patch({ [`items.${i.id}`]: JSON.parse(JSON.stringify(editing ? i : { ...i, by: meP?.id })), ...(lock && meP && { [`locks.${i.id}`]: meP.id }) }); close() }}
       onDelete={editing && (() => { patch({ [`items.${editing.id}`]: DEL }); close() })} />}
     {modal?.k === 'group' && (!modal.id || split.groups[modal.id]) && <GroupSheet {...{ split, people, patch }} group={modal.id ? split.groups[modal.id] : undefined} onClose={close} />}
     {modal?.k === 'import' && <ImportNote people={people} me={meP?.id} cats={cats} receipts={Object.values(split.receipts)} onClose={close}
-      onImport={(rec, items) => { patch(JSON.parse(JSON.stringify({ [`receipts.${rec.id}`]: rec, ...Object.fromEntries(items.map(i => [`items.${i.id}`, i])) }))); close(); toast(`${items.length} ${items.length === 1 ? 'item importado' : 'itens importados'}`) }} />}
+      onImport={(rec, items) => { patch(JSON.parse(JSON.stringify({ [`receipts.${rec.id}`]: rec, ...Object.fromEntries(items.map(i => [`items.${i.id}`, { ...i, by: meP?.id }])) }))); close(); toast(`${items.length} ${items.length === 1 ? 'item importado' : 'itens importados'}`) }} />}
     {modal?.k === 'share' && <Share name={split.name} onClose={close} />}
     {(modal?.k === 'who' || (!modal && !meP && !skipWho)) && <Who people={people} me={meP?.id} onPick={setMe} onAdd={n => { const p = addPerson(n, true); if (p) setMe(p) }} onClose={() => { setSkipWho(true); close() }} />}
     {modal?.k === 'person' && split.people[modal.id] && <PersonSheet {...{ split, r, patch }} p={split.people[modal.id]} onClose={close} />}
-    {modal?.k === 'receipt' && split.receipts[modal.id] && <ReceiptSheet {...{ split, people, cats, patch }} rec={split.receipts[modal.id]} onClose={close} />}
+    {modal?.k === 'receipt' && split.receipts[modal.id] && <ReceiptSheet {...{ split, people, cats, patch, me: meP?.id }} rec={split.receipts[modal.id]} onClose={close} />}
     {modal?.k === 'pay' && <PaySheet people={people} me={meP?.id} onClose={close} onSave={p => { patch({ [`payments.${p.id}`]: p }); close() }} />}
     {modal?.k === 'settings' && <SettingsSheet split={split} patch={patch} onClose={close} onDelete={async () => {
       try { await store.remove(id); forgetMine(id); location.hash = '/' } catch { toast('Não consegui apagar') } }} />}
@@ -117,6 +124,7 @@ function Items({ split, r, people, me, patch, open }: Ctx & { me?: string; open:
     patch(p)
   }
   const toggle = (i: Item) => {
+    if (split.locks[i.id]) return toast(`Travado por ${split.people[split.locks[i.id]]?.name ?? 'alguém que saiu'}`)
     if (!me) return open({ k: 'who' })
     if (i.mode !== 'equal' && i.mode !== 'parts') return open({ k: 'item', id: i.id })
     patch({ [`items.${i.id}.shares.${me}`]: me in i.shares ? DEL : 1 })
@@ -127,12 +135,12 @@ function Items({ split, r, people, me, patch, open }: Ctx & { me?: string; open:
     const who = people.filter(p => p.id in i.shares), pay = people.filter(p => p.id in i.payers), inIt = !!me && me in i.shares
     return <li key={i.id} className={pend.has(i.id) ? 'pending' : ''}>
       <button className="item" onClick={() => open({ k: 'item', id: i.id })}>
-        <span className="l1"><b>{i.name}</b><span>{brl(i.cents)}</span></span>
+        <span className="l1"><b>{i.name}{split.locks[i.id] && <Lock className="lock-mark" aria-label="travado" />}</b><span>{brl(i.cents)}</span></span>
         <span className="l2"><span>{pay.length ? `${pay.map(p => p.name).join(' e ')} pagou` : 'Sem pagador'}{i.qty && ` · ${i.unit ? `${i.qty.replace(/\s*\p{L}+$/u, '')} × ${brl(i.unit)}` : i.qty}`}{i.cat && ` · ${i.cat}`}{i.date && !(i.receiptId && !g) && ` · ${fmtDate(i.date)}`}</span>{inIt && r.shares[i.id] && <span>você {brl(r.shares[i.id][me!] ?? 0)}</span>}</span>
         {i.note && <span className="l2 note">{i.note}</span>}
         <span className="avatars">{who.length ? who.map(p => <Avatar key={p.id} p={p} small />) : <em>Ninguém marcado</em>}{!!who.length && !!out.length && <em className="out">sem {out.map(p => p.name).join(', ')}</em>}{!!free.length && <em className="out">{free.map(p => p.name).join(', ')} não {free.length > 1 ? 'pagam' : 'paga'}</em>}</span>
       </button>
-      <button className="join" aria-pressed={inIt} aria-label={`Eu participo de ${i.name}`} onClick={() => toggle(i)}>{inIt ? <Check /> : <Plus />}<span>Eu</span></button>
+      <button className={`join${split.locks[i.id] ? ' locked' : ''}`} aria-pressed={inIt} aria-disabled={!!split.locks[i.id]} aria-label={`Eu participo de ${i.name}`} onClick={() => toggle(i)}>{split.locks[i.id] ? <Lock /> : inIt ? <Check /> : <Plus />}<span>Eu</span></button>
     </li>
   }
   if (!all.length && !groups.length) return <div className="empty"><h2>Nenhum gasto ainda</h2><p>Leia o QR code de uma nota ou adicione o primeiro item.</p></div>
@@ -261,12 +269,13 @@ function PersonSheet({ split, r, p, patch, onClose }: Omit<Ctx, 'people'> & { p:
   </Sheet>
 }
 
-function ReceiptSheet({ split, people, cats, rec, patch, onClose }: Omit<Ctx, 'r'> & { cats: string[]; rec: Receipt; onClose: () => void }) {
+function ReceiptSheet({ split, people, cats, rec, me, patch, onClose }: Omit<Ctx, 'r'> & { me?: string; cats: string[]; rec: Receipt; onClose: () => void }) {
   const items = Object.values(split.items).filter(i => i.receiptId === rec.id)
   const [name, setName] = useState(rec.name), [note, setNote] = useState(rec.note ?? '')
   // null = não mexer nos itens
   const [payer, setPayer] = useState<string | null>(null), [who, setWho] = useState<string[] | null>(null), [cat, setCat] = useState<string | null>(null)
   const url = govUrl(rec.url)
+  const toLock = items.filter(i => !split.locks[i.id] && canLock(split, i, me)), toUnlock = items.filter(i => split.locks[i.id] && canUnlock(split, i.id, me))
   const save = () => {
     const p: Patch = { [`receipts.${rec.id}.name`]: name.trim(), [`receipts.${rec.id}.note`]: note.trim() || DEL }
     for (const i of items) {
@@ -280,6 +289,9 @@ function ReceiptSheet({ split, people, cats, rec, patch, onClose }: Omit<Ctx, 'r
     <label className="field">Nome<input value={name} maxLength={80} onChange={e => setName(e.target.value)} /></label>
     <label className="field">Observação<input value={note} maxLength={300} placeholder="Opcional" onChange={e => setNote(e.target.value)} /></label>
     {url && <a className="link" href={url} target="_blank" rel="noopener noreferrer"><ExternalLink />Ver nota original</a>}
+    {(!!toLock.length || !!toUnlock.length) && <div className="bar">
+      {!!toLock.length && <button className="btn small" onClick={() => patch(Object.fromEntries(toLock.map(i => [`locks.${i.id}`, me])))}><Lock />Travar {toLock.length} {toLock.length === 1 ? 'item' : 'itens'}</button>}
+      {!!toUnlock.length && <button className="btn small" onClick={() => patch(Object.fromEntries(toUnlock.map(i => [`locks.${i.id}`, DEL])))}><LockOpen />Destravar {toUnlock.length} {toUnlock.length === 1 ? 'item' : 'itens'}</button>}</div>}
     <h3>Mudar todos os {items.length} itens</h3><p className="hint">Só o que você mexer aqui é alterado.</p>
     <fieldset><legend>Quem pagou</legend><div className="chips">{people.map(p => <button key={p.id} aria-pressed={payer === p.id} onClick={() => setPayer(payer === p.id ? null : p.id)}><Avatar p={p} small />{p.name}</button>)}</div></fieldset>
     <fieldset><legend>Quem participa</legend><div className="chips">{people.map(p => <button key={p.id} aria-pressed={!!who?.includes(p.id)} onClick={() => { const n = who?.includes(p.id) ? who.filter(k => k !== p.id) : [...(who ?? []), p.id]; setWho(n.length ? n : null) }}><Avatar p={p} small />{p.name}</button>)}</div></fieldset>

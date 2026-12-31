@@ -11,6 +11,8 @@ Cada divisão tem um link. Quem abre escolhe quem é, marca o que consumiu e vê
 - **Grupos:** juntam itens (pão + tomate + carne = "Hambúrguer"). Os participantes valem para o grupo todo, com exceções por item.
 - Item sem participante ou sem pagador fica pendente e fora do acerto.
 
+- **Trava:** quem adicionou o item pode travá-lo (nos itens antigos, quem pagou). O `firestore.rules` recusa mudanças em item travado, mas como não há login, quem se passar pela pessoa consegue destravar; isso fica no histórico.
+
 ## Notas fiscais
 
 O leitor entende o QR da NFC-e (v1, v2 e v3), mas o QR só traz a chave, não os produtos. Os portais da SEFAZ não permitem leitura por outro site, e o de SC pede verificação humana. Por isso a pessoa abre a nota, copia a página e cola no app. Também aceita XML e listas simples (`Pizza 59,90`). Tudo em `src/nfce.ts`.

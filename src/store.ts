@@ -31,6 +31,7 @@ function normalize(s: Partial<Split>): Split {
     receipts: map(s.receipts, r => ({ ...r, name: String(r.name ?? 'Nota'), at: n(r.at) })),
     groups: map(s.groups, g => ({ ...g, name: String(g.name ?? 'Grupo'), at: n(g.at), members: g.members ?? {} })),
     payments: map(s.payments, p => ({ ...p, cents: Math.max(0, n(p.cents)), at: n(p.at) })),
+    locks: Object.fromEntries(Object.entries(s.locks ?? {}).filter(([k, v]) => typeof v === 'string' && s.items?.[k])),
   }
 }
 
