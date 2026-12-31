@@ -31,6 +31,6 @@ npm run deploy       # testa, builda e publica no branch gh-pages
 
 `src/config.ts` guarda a config web. Com `null`, o app roda em modo local, só no navegador. As regras vão com `firebase deploy --only firestore:rules --project rachadinha-wcgg6`.
 
-A `apiKey` em `src/config.ts` é pública por natureza: vai no JavaScript de todo site que usa Firebase e só identifica o projeto. Quem protege os dados é o `firestore.rules`.
+A `apiKey` em `src/config.ts` é pública por natureza: vai no JavaScript de todo site que usa Firebase e só identifica o projeto. Ela só funciona a partir de `https://mamodo123.github.io` (limite no Google Cloud; por isso o `index.html` envia o domínio como referrer). Quem protege os dados é o `firestore.rules`.
 
 O id aleatório da divisão é a chave de acesso: quem tem o link lê, edita e pode apagar; ninguém consegue listar divisões.
