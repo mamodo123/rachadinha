@@ -28,8 +28,9 @@ function Home() {
     setBusy(true)
     // sem rede o Firestore guarda e envia depois; não espera a confirmação para entrar
     const p = store.create(id, { name: name.trim(), createdAt: at, people, items: {}, receipts: {}, groups: {}, payments: {} })
+    const failed = await Promise.race([p.then(() => false, () => true), new Promise<boolean>(r => setTimeout(() => r(false), 2500))])
+    if (failed) { setBusy(false); return toast('Não consegui criar a divisão. Tente de novo em instantes.') }
     p.catch(() => toast('Não consegui salvar a divisão na nuvem'))
-    await Promise.race([p.catch(() => {}), new Promise(r => setTimeout(r, 2500))])
     localStorage.setItem('racha:name', me.trim())
     saveMine({ id, name: name.trim(), me: Object.keys(people)[0] })
     location.hash = `/d/${id}`
