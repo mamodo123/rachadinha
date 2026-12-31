@@ -21,6 +21,24 @@ service cloud.firestore {
       allow create: if id.matches('^[a-z0-9]{20}$') && valid();
       allow update: if valid() && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if true;
+
+      // Histórico: só acrescenta. Some apenas junto com a divisão.
+      match /log/{entry} {
+        function parent() { return /databases/$(db)/documents/splits/$(id); }
+        function validLog() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['at', 'by', 'name', 'lines'])
+            && d.at == request.time
+            && (!('by' in d) || (d.by is string && d.by.size() <= 20))
+            && (!('name' in d) || (d.name is string && d.name.size() <= 40))
+            && d.lines is list && d.lines.size() > 0 && d.lines.size() <= 40
+            && d.lines.join('').size() <= 9000;
+        }
+        allow read: if true;
+        allow create: if existsAfter(parent()) && validLog();
+        allow update: if false;
+        allow delete: if !existsAfter(parent());
+      }
     }
   }
 }

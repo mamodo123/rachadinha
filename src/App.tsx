@@ -27,7 +27,7 @@ function Home() {
     const people = Object.fromEntries(names.map((n, i) => { const p: Person = { id: newId(), name: n, color: i, at: at + i }; return [p.id, p] }))
     setBusy(true)
     // sem rede o Firestore guarda e envia depois; não espera a confirmação para entrar
-    const p = store.create(id, { name: name.trim(), createdAt: at, people, items: {}, receipts: {}, groups: {}, payments: {} })
+    const p = store.create(id, { name: name.trim(), createdAt: at, people, items: {}, receipts: {}, groups: {}, payments: {} }, { by: Object.keys(people)[0], name: names[0], lines: [`criou a divisão com ${names.join(', ')}`.slice(0, 200)] })
     const failed = await Promise.race([p.then(() => false, () => true), new Promise<boolean>(r => setTimeout(() => r(false), 2500))])
     if (failed) { setBusy(false); return toast('Não consegui criar a divisão. Tente de novo em instantes.') }
     p.catch(() => toast('Não consegui salvar a divisão na nuvem'))

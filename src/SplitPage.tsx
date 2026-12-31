@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, ExternalLink, Layers, Pencil, Plus, QrCode, Search, Settings, Share2, Trash2, UserPlus } from 'lucide-react'
 import { renderSVG } from 'uqr'
 import { compute, EXTRA, type Result } from './calc'
-import { DEL, forgetMine, getMine, isLocal, saveMine, store, type Patch } from './store'
+import { describe } from './history'
+import { History } from './HistoryTab'
+import { DEL, forgetMine, getMine, isLocal, preview, saveMine, store, type Patch } from './store'
 import { ImportNote } from './ImportNote'
 import { GroupSheet } from './GroupSheet'
 import { ItemForm } from './ItemForm'
@@ -11,7 +13,7 @@ import type { Group, Item, Payment, Person, Receipt, Split } from './types'
 import { brl, fmtDate, newId, plain, toCents } from './util'
 import { Avatar, CatPicker, Chips, copy, Money, Sheet, toast } from './ui'
 
-type Tab = 'items' | 'balances' | 'stats' | 'people'
+type Tab = 'items' | 'balances' | 'stats' | 'people' | 'history'
 type Modal = { k: 'item'; id?: string; group?: string } | { k: 'group'; id?: string } | { k: 'import' | 'share' | 'who' | 'settings' | 'pay' } | { k: 'person' | 'receipt'; id: string }
 
 export function SplitPage({ id }: { id: string }) {
@@ -32,12 +34,16 @@ export function SplitPage({ id }: { id: string }) {
   const people = Object.values(split.people).sort((a, b) => a.at - b.at)
   const cats = [...new Set(Object.values(split.items).map(i => i.cat).filter(Boolean) as string[])]
   const meP = me ? split.people[me] : undefined
-  const patch = (p: Patch) => { store.patch(id, p).catch(() => toast('Não consegui salvar. Confira a conexão e tente de novo.')) }
+  const patch = (p: Patch, as = meP) => {
+    const lines = describe(split, preview(split, p), as?.id)
+    // nada mudou de fato (abriu e salvou igual): grava, mas não polui o histórico
+    store.patch(id, p, lines.length ? { ...(as && { by: as.id, name: as.name }), lines } : undefined).catch(() => toast('Não consegui salvar. Confira a conexão e tente de novo.'))
+  }
   const setMe = (pid: string) => { setMeState(pid); saveMine({ id, name: split.name, me: pid }); setSkipWho(true); setModal(undefined) }
-  const addPerson = (n: string) => {
+  const addPerson = (n: string, joining = false) => {
     if (people.some(p => p.name.toLowerCase() === n.toLowerCase())) { toast(`Já existe ${n} nesta divisão`); return }
     const p: Person = { id: newId(), name: n, at: Date.now(), color: people.reduce((a, x) => Math.max(a, x.color + 1), 0) }
-    patch({ [`people.${p.id}`]: p })
+    patch({ [`people.${p.id}`]: p }, joining ? p : meP)
     return p.id
   }
   const close = () => setModal(undefined)
@@ -60,12 +66,13 @@ export function SplitPage({ id }: { id: string }) {
       {split.note && <p className="split-note">{split.note}</p>}
       {isLocal && <p className="notice warn">Modo local: só este navegador vê esta divisão.</p>}
     </aside>
-    <nav className="tabs">{([['items', 'Itens'], ['balances', 'Acerto'], ['stats', 'Números'], ['people', 'Pessoas']] as [Tab, string][]).map(([k, t]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>{t}</button>)}</nav>
+    <nav className="tabs">{([['items', 'Itens'], ['balances', 'Acerto'], ['stats', 'Números'], ['people', 'Pessoas'], ['history', 'Histórico']] as [Tab, string][]).map(([k, t]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>{t}</button>)}</nav>
     <main>
       {tab === 'items' && <Items {...{ split, r, people, me: meP?.id, patch }} open={setModal} />}
       {tab === 'balances' && <Balances {...{ split, r, people, patch }} open={setModal} />}
       {tab === 'stats' && <Stats {...{ split, r, people }} />}
       {tab === 'people' && <People {...{ r, people, me: meP?.id }} add={addPerson} open={pid => setModal({ k: 'person', id: pid })} />}
+      {tab === 'history' && <History {...{ id, split, people }} />}
     </main>
     {tab === 'items' && <div className="actions"><button className="btn" onClick={() => people.length ? setModal({ k: 'import' }) : setTab('people')}><QrCode />Ler nota</button><button className="btn primary" onClick={() => people.length ? setModal({ k: 'item' }) : setTab('people')}><Plus />Novo item</button></div>}
 
@@ -76,7 +83,7 @@ export function SplitPage({ id }: { id: string }) {
     {modal?.k === 'import' && <ImportNote people={people} me={meP?.id} cats={cats} receipts={Object.values(split.receipts)} onClose={close}
       onImport={(rec, items) => { patch(JSON.parse(JSON.stringify({ [`receipts.${rec.id}`]: rec, ...Object.fromEntries(items.map(i => [`items.${i.id}`, i])) }))); close(); toast(`${items.length} ${items.length === 1 ? 'item importado' : 'itens importados'}`) }} />}
     {modal?.k === 'share' && <Share name={split.name} onClose={close} />}
-    {(modal?.k === 'who' || (!modal && !meP && !skipWho)) && <Who people={people} me={meP?.id} onPick={setMe} onAdd={n => { const p = addPerson(n); if (p) setMe(p) }} onClose={() => { setSkipWho(true); close() }} />}
+    {(modal?.k === 'who' || (!modal && !meP && !skipWho)) && <Who people={people} me={meP?.id} onPick={setMe} onAdd={n => { const p = addPerson(n, true); if (p) setMe(p) }} onClose={() => { setSkipWho(true); close() }} />}
     {modal?.k === 'person' && split.people[modal.id] && <PersonSheet {...{ split, r, patch }} p={split.people[modal.id]} onClose={close} />}
     {modal?.k === 'receipt' && split.receipts[modal.id] && <ReceiptSheet {...{ split, people, cats, patch }} rec={split.receipts[modal.id]} onClose={close} />}
     {modal?.k === 'pay' && <PaySheet people={people} me={meP?.id} onClose={close} onSave={p => { patch({ [`payments.${p.id}`]: p }); close() }} />}

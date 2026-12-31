@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, collectionGroup, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
 
 let env: RulesTestEnvironment
 const id = 'abcdefghijkmnpqrstuv', base = { name: 'x', createdAt: 1, people: {}, items: {}, receipts: {}, groups: {}, payments: {} }
@@ -22,4 +22,19 @@ it('quem tem o link cria, lê, edita e apaga; ninguém lista', async () => {
   await assertFails(updateDoc(r, { createdAt: 2 }))
   await assertFails(setDoc(doc(db as any, 'outra', id), base))
   await assertSucceeds(deleteDoc(r))
+})
+
+it('histórico só acrescenta e some com a divisão', async () => {
+  const db = env.unauthenticatedContext().firestore() as any, id2 = 'bbcdefghijkmnpqrstuv'
+  const r = doc(db, 'splits', id2), e = doc(r, 'log', 'e1'), log = { at: serverTimestamp(), by: 'p', name: 'Ana', lines: ['criou'] }
+  await assertFails(setDoc(e, log)) // sem divisão
+  const b = writeBatch(db); b.set(r, base); b.set(e, log); await assertSucceeds(b.commit())
+  await assertSucceeds(getDocs(collection(r, 'log')))
+  await assertFails(getDocs(collectionGroup(db, 'log')))
+  await assertFails(updateDoc(e, { lines: ['outra coisa'] }))
+  await assertFails(deleteDoc(e))
+  await assertFails(setDoc(doc(r, 'log', 'e2'), { ...log, at: new Date(0) }))
+  await assertFails(setDoc(doc(r, 'log', 'e2'), { ...log, lines: Array(41).fill('x') }))
+  await assertFails(setDoc(doc(r, 'log', 'e2'), { ...log, lines: ['x'.repeat(9001)] }))
+  await assertSucceeds(deleteDoc(r)); await assertSucceeds(deleteDoc(e))
 })
