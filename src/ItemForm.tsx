@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { Minus, Plus } from 'lucide-react'
 import { itemShares } from './calc'
 import { REST, type Group, type Item, type Mode, type Person } from './types'
-import { brl, newId, plain, toCents, today } from './util'
+import { brl, fmtQty, newId, parseQty, plain, toCents, today } from './util'
 import { Avatar, CatPicker, Chips, Money, Sheet } from './ui'
 
 const num = (s: string) => { const n = Number(s.replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0 }
@@ -12,7 +13,11 @@ export function ItemForm({ item, inGroup, groups, people, me, cats, onSave, onDe
 }) {
   const [groupId, setGroupId] = useState(item?.groupId ?? inGroup ?? '')
   const [name, setName] = useState(item?.name ?? '')
-  const [price, setPrice] = useState(item ? plain(item.cents) : '')
+  const [price, setPrice] = useState(item ? plain(item.unit ?? item.cents) : '')
+  const [qty, setQty] = useState(item?.qty?.replace(/\s*\p{L}+$/u, '') ?? '1')
+  // nota importada traz o total da linha; item novo começa pelo preço de cada um
+  const [per, setPer] = useState<'unit' | 'total'>(item && item.unit == null && item.qty ? 'total' : 'unit')
+  const measure = item?.qty?.match(/\p{L}+$/u)?.[0] ?? 'un'
   const [date, setDate] = useState(item?.date || today())
   const [cat, setCat] = useState(item?.cat ?? '')
   const [note, setNote] = useState(item?.note ?? '')
@@ -26,7 +31,9 @@ export function ItemForm({ item, inGroup, groups, people, me, cats, onSave, onDe
   const [payer, setPayer] = useState(firstPayers[0] ?? (item ? '' : me ?? people[0]?.id ?? ''))
   const [paid, setPaid] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(item?.payers ?? {}).map(([k, v]) => [k, plain(v)])))
 
-  const cents = toCents(price) ?? 0
+  const n = parseQty(qty), typed = toCents(price) ?? 0
+  const cents = per === 'unit' ? Math.round(typed * n) : typed
+  const step = (d: number) => setQty(fmtQty(Math.max(1, (n || 1) + d)))
   const val = (id: string) => vals[`${mode}:${id}`] ?? (mode === 'parts' ? '1' : '')
   const members = people.filter(p => on[p.id])
   const shares = Object.fromEntries(members.map(p => {
@@ -40,6 +47,7 @@ export function ItemForm({ item, inGroup, groups, people, me, cats, onSave, onDe
 
   let error = ''
   if (!name.trim()) error = 'Dê um nome ao item'
+  else if (!n) error = 'Confira a quantidade'
   else if (!cents) error = 'Informe o valor'
   else if (multi && paidSum !== cents) error = paidSum < cents ? `Falta ${brl(cents - paidSum)} em quem pagou` : `Passou ${brl(paidSum - cents)} em quem pagou`
   else if (invalid) error = `Confira o valor de ${invalid.name}`
@@ -52,17 +60,23 @@ export function ItemForm({ item, inGroup, groups, people, me, cats, onSave, onDe
   const save = () => {
     if (error) return
     const payers = multi ? Object.fromEntries(Object.entries(paid).map(([k, v]) => [k, toCents(v) ?? 0]).filter(([, v]) => v)) : payer ? { [payer]: cents } : {}
-    onSave({ ...item, id: item?.id ?? newId(), at: item?.at ?? Date.now(), name: name.trim(), cents, date, groupId: groupId || undefined, cat: cat.trim() || undefined, note: note.trim() || undefined, mode, shares, payers } as Item)
+    onSave({ ...item, id: item?.id ?? newId(), at: item?.at ?? Date.now(), name: name.trim(), cents, qty: n === 1 && !item?.qty ? undefined : `${fmtQty(n)} ${measure}`, unit: per === 'unit' && n !== 1 ? typed : undefined, date, groupId: groupId || undefined, cat: cat.trim() || undefined, note: note.trim() || undefined, mode, shares, payers } as Item)
   }
 
   return <Sheet title={item ? 'Editar item' : 'Novo item'} onClose={onClose} foot={<>
     {onDelete && <button type="button" className="btn danger" onClick={() => confirm('Excluir este item?') && onDelete()}>Excluir</button>}
     <span className="foot-msg" role="status">{name || price ? error : ''}</span>
     <button type="button" className="btn primary" disabled={!!error} onClick={save}>Salvar</button></>}>
+    <label className="field">Item<input value={name} maxLength={120} autoFocus={!item} placeholder="Ex.: Pizza" onChange={e => setName(e.target.value)} /></label>
     <div className="row2">
-      <label className="field grow">Item<input value={name} maxLength={120} autoFocus={!item} placeholder="Ex.: Pizza" onChange={e => setName(e.target.value)} /></label>
-      <div className="field price"><span>Valor</span><Money label="Valor" value={price} onChange={setPrice} /></div>
+      <div className="field"><span>Quantidade</span><span className="stepper">
+        <button type="button" aria-label="Diminuir quantidade" disabled={n <= 1} onClick={() => step(-1)}><Minus /></button>
+        <input inputMode="decimal" aria-label="Quantidade" value={qty} onFocus={e => e.target.select()} onChange={e => setQty(e.target.value)} />
+        <button type="button" aria-label="Aumentar quantidade" onClick={() => step(1)}><Plus /></button></span></div>
+      <div className="field grow"><span>{n === 1 ? 'Valor' : per === 'unit' ? 'Valor de cada um' : 'Valor do total'}</span><Money label="Valor" value={price} onChange={setPrice} /></div>
     </div>
+    {n !== 1 && <div className="qty-total"><Chips label="O valor digitado é" value={per} onChange={setPer} options={[['unit', 'De cada um'], ['total', 'Do total']]} />
+      {!!cents && <p role="status">{per === 'unit' ? <>{fmtQty(n)} × {brl(typed)} = <b>{brl(cents)}</b></> : <>Total <b>{brl(cents)}</b>, {brl(Math.round(cents / n))} cada</>}</p>}</div>}
 
     {!!groups.length && <label className="field">Grupo<select value={groupId} onChange={e => {
       setGroupId(e.target.value)
@@ -73,7 +87,7 @@ export function ItemForm({ item, inGroup, groups, people, me, cats, onSave, onDe
     <fieldset><legend>Quem pagou</legend>
       {!multi ? <div className="chips">
         {people.map(p => <button type="button" key={p.id} aria-pressed={payer === p.id} onClick={() => setPayer(p.id)}><Avatar p={p} small />{p.name}</button>)}
-        {people.length > 1 && <button type="button" onClick={() => { setMulti(true); setPaid(payer ? { [payer]: price } : {}) }}>Mais de uma pessoa</button>}
+        {people.length > 1 && <button type="button" onClick={() => { setMulti(true); setPaid(payer ? { [payer]: cents ? plain(cents) : '' } : {}) }}>Mais de uma pessoa</button>}
       </div> : <>
         {people.map(p => <div className="who" key={p.id}><Avatar p={p} small /><span className="grow">{p.name}</span>
           <Money label={`Quanto ${p.name} pagou`} value={paid[p.id] ?? ''} onChange={t => setPaid({ ...paid, [p.id]: t })} /></div>)}

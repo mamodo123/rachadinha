@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyDiscount, govUrl, parseQr, parseReceipt } from '../src/nfce'
-import { toCents } from '../src/util'
+import { parseQty, toCents } from '../src/util'
 
 // chaves fictícias com dígito verificador calculado
 const key = (() => {
@@ -61,4 +61,8 @@ describe('nota', () => {
 
 it('toCents', () => {
   expect(['1.234,56', '12.5', 'R$ 50', '1.500', '0,07', 'abc', '', '1,2,3'].map(toCents)).toEqual([123456, 1250, 5000, 150000, 7, null, null, null])
+})
+
+it('parseQty', () => {
+  expect(['3', '3 un', '1,234 kg', '0.5', '0.500', '1.000 un', '0', '', 'abc', '-2'].map(parseQty)).toEqual([3, 3, 1.234, 0.5, 0.5, 1000, 0, 0, 0, 0])
 })

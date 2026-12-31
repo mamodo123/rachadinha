@@ -115,3 +115,6 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8
 .in-group { display: grid; gap: 10px; } .in-group li { background: var(--fill); border-radius: 10px; padding: 6px 12px 12px; } .chips .tiny { min-height: 36px; padding: 3px 12px; font-size: .85rem; } .chips .tiny[aria-pressed=false] { text-decoration: line-through; color: var(--soft); }
 .chips [aria-pressed=true] .avatar { box-shadow: 0 0 0 1.5px #fff; }
 @media (max-width: 359px) { .top .btn { font-size: 0; gap: 0; padding: 8px 14px; } .top .btn svg { font-size: 1rem; } }
+
+.stepper { display: flex; border: 1px solid var(--line); border-radius: 9px; width: 148px; } .stepper button { width: 44px; display: grid; place-items: center; flex: none; color: var(--blue); } .stepper button:disabled { color: var(--soft); } .stepper input { border: 0; padding: 0; text-align: center; min-height: 42px; background: none; }
+.qty-total { display: grid; gap: 8px; } .qty-total p { text-align: right; }

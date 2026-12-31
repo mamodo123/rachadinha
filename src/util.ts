@@ -24,3 +24,13 @@ export const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 export const fmtDate = (iso: string) => iso.split('-').reverse().slice(0, 2).join('/')
+
+/** "3 un" -> 3, "1,234 kg" -> 1.234, "1.000 un" -> 1000. 0 se não for quantidade. */
+export function parseQty(s: string): number {
+  const m = s.trim().match(/^([\d.,]+)(\s*\p{L}*)$/u)
+  if (!m) return 0
+  const t = m[1].includes(',') || /^[1-9]\d{0,2}(\.\d{3})+$/.test(m[1]) ? m[1].replace(/\./g, '').replace(',', '.') : m[1]
+  const n = Number(t)
+  return Number.isFinite(n) && n > 0 && n <= 100000 ? n : 0
+}
+export const fmtQty = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 })

@@ -121,7 +121,7 @@ function Items({ split, r, people, me, patch, open }: Ctx & { me?: string; open:
     return <li key={i.id} className={pend.has(i.id) ? 'pending' : ''}>
       <button className="item" onClick={() => open({ k: 'item', id: i.id })}>
         <span className="l1"><b>{i.name}</b><span>{brl(i.cents)}</span></span>
-        <span className="l2"><span>{pay.length ? `${pay.map(p => p.name).join(' e ')} pagou` : 'Sem pagador'}{i.qty && ` · ${i.qty}`}{i.cat && ` · ${i.cat}`}{i.date && !(i.receiptId && !g) && ` · ${fmtDate(i.date)}`}</span>{inIt && r.shares[i.id] && <span>você {brl(r.shares[i.id][me!] ?? 0)}</span>}</span>
+        <span className="l2"><span>{pay.length ? `${pay.map(p => p.name).join(' e ')} pagou` : 'Sem pagador'}{i.qty && ` · ${i.unit ? `${i.qty.replace(/\s*\p{L}+$/u, '')} × ${brl(i.unit)}` : i.qty}`}{i.cat && ` · ${i.cat}`}{i.date && !(i.receiptId && !g) && ` · ${fmtDate(i.date)}`}</span>{inIt && r.shares[i.id] && <span>você {brl(r.shares[i.id][me!] ?? 0)}</span>}</span>
         {i.note && <span className="l2 note">{i.note}</span>}
         <span className="avatars">{who.length ? who.map(p => <Avatar key={p.id} p={p} small />) : <em>Ninguém marcado</em>}{!!who.length && !!out.length && <em className="out">sem {out.map(p => p.name).join(', ')}</em>}{!!free.length && <em className="out">{free.map(p => p.name).join(', ')} não {free.length > 1 ? 'pagam' : 'paga'}</em>}</span>
       </button>

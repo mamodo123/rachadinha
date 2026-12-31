@@ -14,7 +14,9 @@ export const REST = -1
 
 export interface Item {
   id: string; name: string; cents: number; date: string; at: number
-  qty?: string; cat?: string; note?: string; receiptId?: string; groupId?: string
+  /** quantidade com unidade, ex.: "3 un" */ qty?: string
+  /** centavos de cada um, só quando o valor foi digitado por unidade; cents é sempre o total */ unit?: number
+  cat?: string; note?: string; receiptId?: string; groupId?: string
   payers: Record<string, number>
   mode: Mode
   shares: Record<string, number>
