@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { canLock, canUnlock, skipLocked } from '../src/lock'
+import { canLock, canUnlock, withLocks } from '../src/lock'
 import { DEL } from '../src/store'
 import type { Item, Split } from '../src/types'
 
@@ -12,6 +12,10 @@ it('quem trava e destrava', () => {
   expect([canLock(s, s.items.y, 'a'), canLock(s, s.items.y, 'b'), canLock(s, s.items.z, 'a')]).toEqual([false, true, true])
   expect([canUnlock(s, 'x', 'a'), canUnlock(s, 'x', 'b'), canUnlock(s, 'y', 'b'), canUnlock(s, 'y')]).toEqual([true, false, true, false])
 })
-it('mudança em lote pula os travados', () => {
-  expect(skipLocked(s, { 'items.x': DEL, 'items.x.cat': 'c', 'items.z.cat': 'c', 'locks.x': DEL, name: 'n' })).toEqual({ patch: { 'items.z.cat': 'c', 'locks.x': DEL, name: 'n' }, skipped: 1 })
+it('pula o que outro travou e reabre o que é meu', () => {
+  const p = { 'items.x.cat': 'c', 'items.z.cat': 'c', name: 'n' }
+  expect(withLocks(s, p, 'b')).toEqual({ patch: { 'items.z.cat': 'c', name: 'n' }, open: {}, skipped: 1 })
+  expect(withLocks(s, p, 'a')).toEqual({ patch: { ...p, 'locks.x': 'a' }, open: { 'locks.x': DEL }, skipped: 0 })
+  expect(withLocks(s, { 'items.x': DEL }, 'a')).toEqual({ patch: { 'items.x': DEL }, open: { 'locks.x': DEL }, skipped: 0 })
+  expect(withLocks(s, { 'locks.x': DEL }, 'a').patch).toEqual({ 'locks.x': DEL })
 })

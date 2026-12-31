@@ -8,7 +8,7 @@ import { DEL, forgetMine, getMine, isLocal, preview, saveMine, store, type Patch
 import { ImportNote } from './ImportNote'
 import { GroupSheet } from './GroupSheet'
 import { ItemForm } from './ItemForm'
-import { canLock, canUnlock, skipLocked } from './lock'
+import { canLock, canUnlock, withLocks } from './lock'
 import { govUrl } from './nfce'
 import type { Group, Item, Payment, Person, Receipt, Split } from './types'
 import { brl, fmtDate, newId, plain, toCents } from './util'
@@ -36,10 +36,12 @@ export function SplitPage({ id }: { id: string }) {
   const cats = [...new Set(Object.values(split.items).map(i => i.cat).filter(Boolean) as string[])]
   const meP = me ? split.people[me] : undefined
   const patch = (raw: Patch, as = meP) => {
-    const { patch: p, skipped } = skipLocked(split, raw)
+    const { patch: p, open, skipped } = withLocks(split, raw, as?.id)
     if (skipped) toast(skipped === 1 ? '1 item travado ficou como estava' : `${skipped} itens travados ficaram como estavam`)
     if (!Object.keys(p).length) return
     const lines = describe(split, preview(split, p), as?.id)
+    // as gravações saem na ordem, mesmo sem rede
+    if (Object.keys(open).length) store.patch(id, open).catch(() => {})
     // nada mudou de fato (abriu e salvou igual): grava, mas não polui o histórico
     store.patch(id, p, lines.length ? { ...(as && { by: as.id, name: as.name }), lines } : undefined).catch(() => toast('Não consegui salvar. Confira a conexão e tente de novo.'))
   }
@@ -131,7 +133,7 @@ function Items({ split, r, people, me, patch, open }: Ctx & { me?: string; open:
     toast(on ? `${i.name} destravado` : `${i.name} travado`)
   }
   const toggle = (i: Item) => {
-    if (split.locks[i.id]) return toast(`Travado por ${locker(i.id)}`)
+    if (split.locks[i.id] && !canUnlock(split, i.id, me)) return toast(`Travado por ${locker(i.id)}`)
     if (!me) return open({ k: 'who' })
     if (i.mode !== 'equal' && i.mode !== 'parts') return open({ k: 'item', id: i.id })
     patch({ [`items.${i.id}.shares.${me}`]: me in i.shares ? DEL : 1 })
@@ -139,6 +141,7 @@ function Items({ split, r, people, me, patch, open }: Ctx & { me?: string; open:
   const row = (i: Item, g?: Group) => {
     const out = g ? people.filter(p => p.id in g.members && !(p.id in i.shares)) : []
     const free = people.filter(p => i.shares[p.id] === 0)
+    const shut = !!split.locks[i.id] && !canUnlock(split, i.id, me)
     const who = people.filter(p => p.id in i.shares), pay = people.filter(p => p.id in i.payers), inIt = !!me && me in i.shares
     return <li key={i.id} className={pend.has(i.id) ? 'pending' : ''}>
       <button className="item" onClick={() => open({ k: 'item', id: i.id })}>
@@ -148,7 +151,7 @@ function Items({ split, r, people, me, patch, open }: Ctx & { me?: string; open:
         <span className="avatars">{who.length ? who.map(p => <Avatar key={p.id} p={p} small />) : <em>Ninguém marcado</em>}{!!who.length && !!out.length && <em className="out">sem {out.map(p => p.name).join(', ')}</em>}{!!free.length && <em className="out">{free.map(p => p.name).join(', ')} não {free.length > 1 ? 'pagam' : 'paga'}</em>}</span>
       </button>
       {(split.locks[i.id] || canLock(split, i, me)) && <button className={`lock-btn${split.locks[i.id] ? ' on' : ''}`} aria-pressed={!!split.locks[i.id]} title={split.locks[i.id] ? `Travado por ${locker(i.id)}` : 'Travar'} aria-label={split.locks[i.id] ? `${i.name} travado por ${locker(i.id)}` : `Travar ${i.name}`} onClick={() => toggleLock(i)}><Lock /></button>}
-      <button className={`join${split.locks[i.id] ? ' locked' : ''}`} aria-pressed={inIt} aria-disabled={!!split.locks[i.id]} aria-label={`Eu participo de ${i.name}`} onClick={() => toggle(i)}>{inIt ? <Check /> : <Plus />}<span>Eu</span></button>
+      <button className={`join${shut ? ' locked' : ''}`} aria-pressed={inIt} aria-disabled={shut} aria-label={`Eu participo de ${i.name}`} onClick={() => toggle(i)}>{inIt ? <Check /> : <Plus />}<span>Eu</span></button>
     </li>
   }
   if (!all.length && !groups.length) return <div className="empty"><h2>Nenhum gasto ainda</h2><p>Leia o QR code de uma nota ou adicione o primeiro item.</p></div>

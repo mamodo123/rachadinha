@@ -11,7 +11,7 @@ export function ItemForm({ item, lock, mayLock, onUnlock, inGroup, groups, peopl
   item?: Item; /** nome de quem travou */ lock?: string; mayLock: boolean; onUnlock?: () => void; inGroup?: string; groups: Group[]; people: Person[]; me?: string; cats: string[]
   onSave: (i: Item, lock: boolean) => void; onDelete?: () => void; onClose: () => void
 }) {
-  const locked = lock !== undefined
+  const locked = lock !== undefined && !onUnlock
   const [willLock, setWillLock] = useState(false)
   const [groupId, setGroupId] = useState(item?.groupId ?? inGroup ?? '')
   const [name, setName] = useState(item?.name ?? '')
@@ -69,7 +69,7 @@ export function ItemForm({ item, lock, mayLock, onUnlock, inGroup, groups, peopl
     {onDelete && <button type="button" className="btn danger" onClick={() => confirm('Excluir este item?') && onDelete()}>Excluir</button>}
     <span className="foot-msg" role="status">{name || price ? error : ''}</span>
     <button type="button" className="btn primary" disabled={!!error} onClick={save}>Salvar</button></>}>
-    {locked && <div className="notice lock"><Lock /><span className="grow">Travado por <b>{lock}</b>. {onUnlock ? 'Destrave para mudar qualquer coisa.' : 'Só quem travou pode destravar.'}</span>{onUnlock && <button type="button" className="btn small" onClick={onUnlock}><LockOpen />Destravar</button>}</div>}
+    {lock !== undefined && <div className="notice lock"><Lock /><span className="grow">{onUnlock ? 'Travado para os outros. Você pode mudar, e ele continua travado.' : <>Travado por <b>{lock}</b>. Só quem travou pode mudar.</>}</span>{onUnlock && <button type="button" className="btn small" onClick={onUnlock}><LockOpen />Destravar</button>}</div>}
     <fieldset className="form" disabled={locked}>
     <label className="field">Item<input value={name} maxLength={120} autoFocus={!item} placeholder="Ex.: Pizza" onChange={e => setName(e.target.value)} /></label>
     <div className="row2">
@@ -116,7 +116,7 @@ export function ItemForm({ item, lock, mayLock, onUnlock, inGroup, groups, peopl
       <label className="field">Data<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
       <label className="field grow">Observação <input value={note} maxLength={300} placeholder="Opcional" onChange={e => setNote(e.target.value)} /></label>
     </div>
-    {mayLock && !locked && <label className="check"><input type="checkbox" checked={willLock} onChange={e => setWillLock(e.target.checked)} /><Lock /><span>Travar ao salvar<small>Ninguém muda valor, pagador nem participantes até você destravar.</small></span></label>}
+    {mayLock && lock === undefined && <label className="check"><input type="checkbox" checked={willLock} onChange={e => setWillLock(e.target.checked)} /><Lock /><span>Travar ao salvar<small>Só você muda valor, pagador e participantes até destravar.</small></span></label>}
     </fieldset>
   </Sheet>
 }

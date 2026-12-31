@@ -1,4 +1,4 @@
-import type { Patch } from './store'
+import { DEL, type Patch } from './store'
 import type { Item, Split } from './types'
 
 /** Quem adicionou trava. Itens de antes deste recurso não guardam o autor: vale quem pagou. */
@@ -11,13 +11,20 @@ export function canLock(s: Split, i: Item, me?: string): boolean {
 /** Só quem travou destrava, a não ser que a pessoa tenha saído da divisão. */
 export const canUnlock = (s: Split, id: string, me?: string) => !!me && (s.locks[id] === me || !s.people[s.locks[id]])
 
-/** Tira da mudança tudo que mexeria em item travado; o banco recusaria o lote inteiro. */
-export function skipLocked(s: Split, p: Patch): { patch: Patch; skipped: number } {
-  const hit = new Set<string>()
-  const patch = Object.fromEntries(Object.entries(p).filter(([k]) => {
+/**
+ * Ajusta uma mudança às travas. Itens travados por outros saem dela, senão o banco recusaria tudo.
+ * Nos travados por mim, `open` destrava antes e a própria mudança trava de novo: o firestore.rules
+ * não sabe quem está gravando, então só aceita mexer em item que já esteja destravado.
+ */
+export function withLocks(s: Split, p: Patch, me?: string): { patch: Patch; open: Patch; skipped: number } {
+  const others = new Set<string>(), open: Patch = {}, relock: Patch = {}
+  const patch = Object.fromEntries(Object.entries(p).filter(([k, v]) => {
     const id = k.startsWith('items.') ? k.split('.')[1] : ''
-    if (id && s.locks[id]) { hit.add(id); return false }
+    if (!id || !s.locks[id]) return true
+    if (!canUnlock(s, id, me)) { others.add(id); return false }
+    open[`locks.${id}`] = DEL
+    if (!(k === `items.${id}` && v === DEL)) relock[`locks.${id}`] = s.locks[id]
     return true
   }))
-  return { patch, skipped: hit.size }
+  return { patch: { ...relock, ...patch }, open, skipped: others.size }
 }
